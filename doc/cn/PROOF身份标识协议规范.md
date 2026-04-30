@@ -122,14 +122,12 @@ did:proof
 
 ```abnf
 proof-did = "did:proof:" proof-specific-identifier
-proof-specific-identifier = 0*1(acsn ":") suffix / acsn ":" 0*1(suffix)
-acsn = 4(ALPHA / DIGIT)
+proof-specific-identifier = suffix / "info"
 suffix = 22*42(ALPHA / DIGIT)
 ```
 
 说明：
 
-- `acsn` 是一个可选的四字符侧链或域段。
 - `suffix` 是主要的方法特定标识后缀。
 
 ### 8.3 标识符生成
@@ -162,6 +160,14 @@ suffix = 22*42(ALPHA / DIGIT)
 ### 8.4 标识符语义
 
 `did:proof` 标识符在 `proof` 命名空间中全局唯一。DID 字符串本身不可变；生命周期变化影响的是 DID Document 及其相关元数据，而非 DID 字符串本身。
+
+尽管 `did:proof` 的标识符生成过程可能基于与控制者相关的密码学材料，但其方法语义仍然是工件中心的。
+
+在 `did:proof` 方法中，DID 并不声称自己是工件字节内容的直接编码。相反，DID 所标识的是一个受治理的发布记录或工件身份锚点，而规范的最终发布工件则通过方法定义的元数据与该 DID 绑定，例如规范工件哈希、规范工件定位符、发布状态以及版本谱系。
+
+这种区分是有意设计的。它使 `did:proof` 能够支持预留、受治理发布、追加式版本演化、恢复以及后续独立验证，而无需在每次发布新工件版本时重新生成 DID 字符串本身。
+
+因此，`did:proof` 之所以是工件中心的，并不是因为 DID 字符串直接来源于工件内容，而是因为该方法的主要语义聚焦于已发布工件在时间维度上的标识、发布、绑定、检索与验证。
 
 ## 9. 方法特征
 

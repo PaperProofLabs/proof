@@ -108,7 +108,7 @@ The method is particularly suitable for the PaperProof protocol and adjacent sys
 
 ## 8. `did:proof` Identifier Syntax
 
-### 7.1 General Structure
+### 8.1 General Structure
 
 The `did:proof` identifier structure follows the established PROOF identifier design and is adopted by this specification as the method syntax.
 
@@ -116,21 +116,19 @@ The `did:proof` identifier structure follows the established PROOF identifier de
 
 A special identifier `did:proof:info` MAY be used for method-level information or resolver bootstrapping. It is not itself a normal artifact DID and SHOULD NOT be used as the identifier of a canonical published artifact.
 
-### 7.2 ABNF
+### 8.2 ABNF
 
 ```abnf
 proof-did = "did:proof:" proof-specific-identifier
-proof-specific-identifier = 0*1(acsn ":") suffix / acsn ":" 0*1(suffix)
-acsn = 4(ALPHA / DIGIT)
+proof-specific-identifier = suffix 
 suffix = 22*42(ALPHA / DIGIT)
 ```
 
 Interpretation:
 
-- `acsn` is an OPTIONAL four-character side-chain or domain segment.
 - `suffix` is the primary method-specific identifier suffix.
 
-### 7.3 Identifier Generation
+### 8.3 Identifier Generation
 
 The existing generation logic is preserved:
 
@@ -157,9 +155,17 @@ Encoding prefixes:
 | Base64 | `s` |
 | Base32 | `t` |
 
-### 7.4 Identifier Semantics
+### 8.4 Identifier Semantics
 
 The `did:proof` identifier is method-specific and globally scoped within the `proof` namespace. The DID itself is immutable. Lifecycle changes affect the DID Document and associated metadata, not the DID string.
+
+`did:proof` is artifact-centric in its method semantics, even though its identifier generation may be based on controller-related cryptographic material.
+
+In the `did:proof` method, the DID does not claim to be a direct encoding of the artifact bytes themselves. Instead, the DID identifies a governed publication record or artifact identity anchor, to which the canonical released artifact is bound through method-defined metadata such as the canonical artifact hash, canonical artifact locator, publication state, and version lineage.
+
+This distinction is intentional. It allows `did:proof` to support reservation, governed publication, append-only versioning, recovery, and later independent verification without requiring the DID string itself to be regenerated whenever a new artifact version is published.
+
+Accordingly, `did:proof` is artifact-centric not because the DID string is derived from artifact content, but because the primary semantics of the method are centered on the identification, publication, binding, retrieval, and verification of released artifacts over time.
 
 ## 9. Method-Specific Characteristics
 
@@ -182,7 +188,7 @@ The distinctive characteristics of `did:proof` are:
 
 ## 10. DID Document Requirements
 
-### 9.1 Core DID Requirements
+### 10.1 Core DID Requirements
 
 A conforming `did:proof` DID Document MUST satisfy DID Core requirements. In particular, a valid representation MUST include:
 
@@ -203,13 +209,13 @@ The document MAY also include standard DID Core properties such as:
 
 Only `@context` and `id` are universally required for the JSON-LD DID Document representation described here. Other DID Core properties remain optional unless additionally constrained by a particular `did:proof` deployment profile or application policy.
 
-### 9.2 Method-Specific Requirements
+### 10.2 Method-Specific Requirements
 
 For `did:proof`, a conforming DID Document SHOULD additionally include a method-specific object named `proofMetadata` when the DID identifies a publication artifact or publication record.
 
 The `proofMetadata` object is the primary place for method-specific publication semantics.
 
-### 9.3 Method-Specific `proofMetadata`
+### 10.3 Method-Specific `proofMetadata`
 
 The `proofMetadata` object MAY contain the following properties:
 
@@ -232,7 +238,7 @@ The `proofMetadata` object MAY contain the following properties:
 | `governanceAuthority` | string | Optional | DID or URI identifying the governance or operator authority. |
 | `verificationPolicy` | string | Optional | Policy label describing how relying parties should verify the artifact. |
 
-### 9.4 Method-Specific `attributes`
+### 10.4 Method-Specific `attributes`
 
 `did:proof` MAY include an `attributes` array for application-facing descriptive metadata. This field is especially relevant when the DID identifies a publication artifact.
 
@@ -248,7 +254,7 @@ Each attribute object MAY include:
 
 `attributes` are method extensions for descriptive interoperability. They MUST NOT be treated as a substitute for canonical artifact binding fields such as `canonicalArtifactHash`.
 
-### 9.5 Verification Methods
+### 10.5 Verification Methods
 
 The DID Document SHOULD use DID Core `verificationMethod` rather than the legacy `publicKey` property.
 
@@ -260,7 +266,7 @@ Supported verification suites MAY include method-specific support for:
 
 At least one verification method referenced from `authentication` or `assertionMethod` SHOULD be present unless the DID is permanently deactivated.
 
-### 9.6 Services
+### 10.6 Services
 
 The DID Document MAY include service endpoints. For PaperProof deployments, services commonly include:
 
@@ -332,7 +338,7 @@ For this method, the standard DID Method operations are:
 
 In `did:proof`, the Read operation is realized through DID resolution. In addition to these standard operations, the method also defines method-specific operations such as `Append Version` and `Recovery`.
 
-### 11.1 Create
+### 13.1 Create
 
 Creation establishes a new DID record.
 
@@ -347,7 +353,7 @@ At creation time:
 - the DID Document MUST contain the DID subject in `id`,
 - and any required signatures or controller authorizations MUST validate.
 
-### 11.2 Read (Resolve)
+### 13.2 Read (Resolve)
 
 For the `did:proof` method, the DID Method Read operation is realized through DID resolution.
 
@@ -360,7 +366,7 @@ Resolvers for `did:proof` SHOULD be capable of returning enough information for 
 - identify the current or requested version,
 - and retrieve verification inputs such as canonical artifact hash and storage locator.
 
-### 11.3 Update
+### 13.3 Update
 
 Update modifies a DID record while preserving DID identity.
 
@@ -370,7 +376,7 @@ For `did:proof`, updates MUST follow stricter rules than generic DID updates:
 - Implementations MUST NOT silently overwrite a published version's canonical artifact binding.
 - Operational fields such as service endpoints, governance references, or recovery keys MAY be updated subject to method governance rules.
 
-### 11.4 Append Version
+### 13.4 Append Version
 
 `Append Version` is a method-specific operation of `did:proof`.
 
@@ -384,7 +390,7 @@ When a new version is appended:
 
 This operation is a primary reason `did:proof` is introduced as a distinct method.
 
-### 11.5 Recovery
+### 13.5 Recovery
 
 Recovery replaces or restores control according to method governance or recovery policy.
 
@@ -396,7 +402,7 @@ Recovery is especially relevant when:
 
 Recovery MUST NOT rewrite historical artifact-binding facts that were already published for prior versions.
 
-### 11.6 Deactivate
+### 13.6 Deactivate
 
 Deactivation marks the DID as no longer active.
 
@@ -408,7 +414,7 @@ For `did:proof`, deactivation:
 
 ## 14. DID Resolution
 
-### 12.1 Resolution Output
+### 14.1 Resolution Output
 
 Resolvers for `did:proof` MUST return outputs consistent with DID Core.
 
@@ -418,7 +424,7 @@ A conforming resolution result SHOULD include:
 - `didDocumentMetadata`
 - `didResolutionMetadata`
 
-### 12.2 DID Document Metadata
+### 14.2 DID Document Metadata
 
 For `did:proof`, DID document metadata MAY include:
 
@@ -437,7 +443,7 @@ For `did:proof`, DID document metadata MAY include:
 | `storageProvider` | string | Storage provider. |
 | `storageEndEpoch` | integer | Storage retention end epoch. |
 
-### 12.3 Resolution Semantics
+### 14.3 Resolution Semantics
 
 If the DID identifies a publication artifact and `publicationState` is `published` or `superseded`, the resolver SHOULD return enough information for an external verifier to:
 
@@ -517,33 +523,33 @@ This structure is intentional and does not remove the minimum DID Core propertie
 
 ## 17. Security Considerations
 
-### 14.1 Controller Compromise
+### 17.1 Controller Compromise
 
 If a controller key is compromised, an attacker may attempt unauthorized updates or service redirection. Implementations SHOULD support recovery and SHOULD separate authentication from longer-term recovery authority where appropriate.
 
-### 14.2 Artifact Substitution
+### 17.2 Artifact Substitution
 
 The central security objective of `did:proof` is to prevent ambiguous artifact substitution. Published versions SHOULD therefore expose canonical artifact digests and retrieval locators sufficient for independent verification.
 
-### 14.3 Resolver Trust
+### 17.3 Resolver Trust
 
 Resolvers SHOULD NOT be treated as the sole source of truth. Relying parties SHOULD verify artifact digests and, where possible, cross-check underlying ledger and storage facts.
 
-### 14.4 Version Integrity
+### 17.4 Version Integrity
 
 Version updates MUST preserve lineage integrity. A resolver or operator MUST NOT represent a newly published version as if it were the original release without preserving the prior version reference.
 
 ## 18. Privacy Considerations
 
-### 15.1 Data Minimization
+### 18.1 Data Minimization
 
 Artifact-related metadata SHOULD be minimized to what is needed for interoperability and verification. Sensitive personal information SHOULD NOT be embedded into a DID Document unless strictly necessary.
 
-### 15.2 Public Metadata Awareness
+### 18.2 Public Metadata Awareness
 
 Because DID Documents are often publicly resolvable, method-specific properties such as `attributes`, `service`, and `governanceAuthority` SHOULD be populated with care.
 
-### 15.3 Encrypted or Protected Attributes
+### 18.3 Encrypted or Protected Attributes
 
 Where application-specific metadata is sensitive, implementations MAY use protected references or encrypted payload strategies and indicate their use through the `attributes.encrypt` field or service-mediated access control patterns.
 
