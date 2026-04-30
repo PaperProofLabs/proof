@@ -6,7 +6,7 @@ Version 1.0.0
 
 This document specifies the `did:proof` DID method. It is designed for the PaperProof publication and verification ecosystem and is intended to be read together with the [W3C DID Core Recommendation](https://www.w3.org/TR/did-core/).
 
-This specification defines PROOF as a DID **method** for the PaperProof ecosystem. It preserves the `did:proof` identifier namespace, encoding choices, and generation rules, and defines the method around PaperProof's primary use case: verifiable publication artifacts and their governed version lifecycle.
+This specification defines PROOF as a DID **method** for the PaperProof ecosystem. It preserves the `did:proof` identifier namespace, encoding choices, and prefix structure, and defines the method around PaperProof's primary use case: verifiable publication artifacts and their governed version lifecycle.
 
 The latest version of this document is available from the [PaperProofLabs/proof repository](https://github.com/PaperProofLabs/proof/blob/main/doc/en/Proof%20Protocol%20Specification.md).
 
@@ -112,36 +112,54 @@ The method is particularly suitable for the PaperProof protocol and adjacent sys
 
 The `did:proof` identifier structure follows the established PROOF identifier design and is adopted by this specification as the method syntax.
 
-<img src="image/proof.png" alt="PROOF Structure" style="zoom: 67%;" />
-
-A special identifier `did:proof:info` MAY be used for method-level information or resolver bootstrapping. It is not itself a normal artifact DID and SHOULD NOT be used as the identifier of a canonical published artifact.
+<img src="../images/proof.png" alt="PROOF Structure" style="zoom: 67%;" />
 
 ### 8.2 ABNF
 
 ```abnf
 proof-did = "did:proof:" proof-specific-identifier
-proof-specific-identifier = suffix 
-suffix = 22*42(ALPHA / DIGIT)
+proof-specific-identifier = suffix
+suffix = crypto-prefix encoding-prefix encoded-key
+crypto-prefix = "z" / "e" / "s"
+encoding-prefix = "f" / "s" / "t"
+encoded-key = 20*40(ALPHA / DIGIT)
 ```
 
 Interpretation:
 
 - `suffix` is the primary method-specific identifier suffix.
+- `crypto-prefix` identifies the cryptographic algorithm and MUST appear first.
+- `encoding-prefix` identifies the encoding profile and MUST appear immediately after the cryptographic algorithm prefix.
+- `encoded-key` is the alphanumeric encoding of stable record-commitment material.
 
 ### 8.3 Identifier Generation
 
-The existing generation logic is preserved:
+`did:proof` identifiers are derived from stable publication-record commitment material rather than directly from a controller public key.
 
-1. Select a cryptographic algorithm, such as SM2, Ed25519, or Secp256k1.
-2. Generate a public/private key pair.
-3. Encode the public key using Base58, Base64, or Base32.
-4. Concatenate the prefix `did:proof:` with the encoded public key string to form the DID.
+1. Select a cryptographic algorithm suite, such as SM2, Ed25519, or Secp256k1, for record establishment and verification.
+2. Generate stable record-establishment material for the publication record, such as a record seed, reservation seed, or other method-governed commitment input. This material MUST be intended to remain stable for the lifetime of the governed publication record.
+3. Derive stable record-commitment material from the record-establishment input. The record-commitment material, not the controller public key alone, is the basis for DID generation.
+4. Determine the corresponding cryptographic algorithm prefix:
+   - `z` for SM2,
+   - `e` for Ed25519,
+   - `s` for Secp256k1.
+5. Encode the record-commitment material using Base58, Base32, or another PROOF-compatible alphanumeric encoding profile, and determine the corresponding encoding prefix:
+   - `f` for Base58,
+   - `s` for a PROOF-compatible alphanumeric encoding profile,
+   - `t` for Base32.
+   Any encoding used for the suffix MUST produce only letters and digits so that it conforms to the ABNF defined above.
+6. Construct the method-specific suffix as:
+   - `<cryptographic-algorithm-prefix><encoding-prefix><encoded-key>`
+   where the cryptographic algorithm prefix MUST appear first and the encoding prefix MUST appear second.
+7. Concatenate the prefix `did:proof:` with the constructed suffix to form the DID.
 
-<img src="image/generateProof.png" alt="PROOF Generation" />
+The controller key set, recovery keys, or later governance-authorized verification methods MAY evolve over time without changing the DID, provided that the underlying record-commitment material remains the same.
+
+<img src="../images/generateProof.png" alt="PROOF Generation" />
 
 Cryptographic algorithm prefixes:
 
-| Cryptographic Algorithm | Encoding Prefix |
+| Cryptographic Algorithm | Cryptographic Prefix |
 | --- | --- |
 | SM2 | `z` |
 | ED25519 | `e` |
@@ -152,20 +170,20 @@ Encoding prefixes:
 | Encoding Algorithm | Encoding Prefix |
 | --- | --- |
 | Base58 | `f` |
-| Base64 | `s` |
+| PROOF-compatible alphanumeric encoding profile | `s` |
 | Base32 | `t` |
 
 ### 8.4 Identifier Semantics
 
 The `did:proof` identifier is method-specific and globally scoped within the `proof` namespace. The DID itself is immutable. Lifecycle changes affect the DID Document and associated metadata, not the DID string.
 
-`did:proof` is artifact-centric in its method semantics, even though its identifier generation may be based on controller-related cryptographic material.
+`did:proof` is artifact-centric in both its identifier semantics and its method semantics.
 
 In the `did:proof` method, the DID does not claim to be a direct encoding of the artifact bytes themselves. Instead, the DID identifies a governed publication record or artifact identity anchor, to which the canonical released artifact is bound through method-defined metadata such as the canonical artifact hash, canonical artifact locator, publication state, and version lineage.
 
-This distinction is intentional. It allows `did:proof` to support reservation, governed publication, append-only versioning, recovery, and later independent verification without requiring the DID string itself to be regenerated whenever a new artifact version is published.
+The DID is therefore derived from stable publication-record commitment material rather than directly from a controller public key. This distinction is intentional. It allows `did:proof` to support reservation, governed publication, append-only versioning, recovery, controlled handoff of authority, and later independent verification without requiring the DID string itself to be regenerated whenever control keys or authorized verification relationships evolve.
 
-Accordingly, `did:proof` is artifact-centric not because the DID string is derived from artifact content, but because the primary semantics of the method are centered on the identification, publication, binding, retrieval, and verification of released artifacts over time.
+Accordingly, `did:proof` is artifact-centric not because the DID string is derived from artifact content alone, but because the primary semantics of the method are centered on the identification, publication, binding, retrieval, and verification of released artifacts over time.
 
 ## 9. Method-Specific Characteristics
 
@@ -222,7 +240,7 @@ The `proofMetadata` object MAY contain the following properties:
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `subjectType` | string | Recommended | Type of subject, such as `artifact`, `publication`, `organization`, or `controller`. |
-| `publicationState` | string | Recommended | Publication lifecycle state. See Section 10. |
+| `publicationState` | string | Recommended | Publication lifecycle state. See Section 12. |
 | `artifactType` | string | Optional | Artifact media class such as `application/pdf`. |
 | `canonicalArtifactHash` | string | Recommended for published artifacts | Digest of the final released artifact. |
 | `canonicalArtifactHashAlgorithm` | string | Recommended for published artifacts | Hash algorithm identifier, such as `sha-256`. |
@@ -350,6 +368,7 @@ For artifact-centric use cases, creation MAY produce either:
 At creation time:
 
 - the DID MUST be unique,
+- the stable record-commitment material used for DID generation MUST be established,
 - the DID Document MUST contain the DID subject in `id`,
 - and any required signatures or controller authorizations MUST validate.
 
@@ -400,6 +419,8 @@ Recovery is especially relevant when:
 - operational authority changes,
 - or publication governance requires a controlled handoff.
 
+Recovery MAY replace or supplement controller keys, authentication keys, or other authorized verification relationships without changing the DID itself, provided that the underlying record-commitment material remains unchanged.
+
 Recovery MUST NOT rewrite historical artifact-binding facts that were already published for prior versions.
 
 ### 13.6 Deactivate
@@ -435,8 +456,8 @@ For `did:proof`, DID document metadata MAY include:
 | `deactivated` | boolean | Whether the DID is deactivated. |
 | `publicationState` | string | Current publication state. |
 | `versionId` | string | Resolved version identifier. |
-| `nextVersionId` | string | Optional next version reference. |
-| `previousVersionId` | string | Optional previous version reference. |
+| `previousVersion` | string | Optional previous version reference. |
+| `latestVersion` | string | Optional latest known version reference. |
 | `canonicalArtifactHash` | string | Resolved artifact hash. |
 | `canonicalArtifactHashAlgorithm` | string | Hash algorithm. |
 | `canonicalArtifactLocator` | string | Artifact retrieval locator. |
@@ -496,7 +517,7 @@ The following example illustrates an artifact-centric `did:proof` DID Document.
     "storageEndEpoch": 123456,
     "versionId": "v1",
     "publishedAt": "2026-04-29T10:00:00Z",
-    "governanceAuthority": "did:proof:info"
+    "governanceAuthority": "https://paperproof.example/governance"
   },
   "attributes": [
     {
@@ -525,7 +546,7 @@ This structure is intentional and does not remove the minimum DID Core propertie
 
 ### 17.1 Controller Compromise
 
-If a controller key is compromised, an attacker may attempt unauthorized updates or service redirection. Implementations SHOULD support recovery and SHOULD separate authentication from longer-term recovery authority where appropriate.
+If a controller key is compromised, an attacker may attempt unauthorized updates or service redirection. Implementations SHOULD support recovery, SHOULD separate day-to-day authentication from longer-term recovery authority where appropriate, and SHOULD allow compromised controller keys to be replaced without changing the DID as long as the stable record-commitment material remains the same.
 
 ### 17.2 Artifact Substitution
 
